@@ -1,0 +1,29 @@
+# Comptes fictifs de démonstration. Le profil détermine les documents accessibles (voir profiles.yaml).
+# Mot de passe de chaque compte : <prénom>-demo (ex. alice-demo). Voir le README.
+# Pour ajouter un compte : python -m scripts.hacher_mot_de_passe, puis coller le résultat ici.
+
+utilisateurs:
+  alice.martin:
+    nom: Alice Martin
+    profil: employe
+    mot_de_passe: "pbkdf2_sha256$200000$eda4b16622bcaec2bf75c9b1f2ef3c5d$0b14022f4e913723650ae1a2c00f398d6f15ed3b4d2779c81eceb321421ec7fc"
+
+  david.brown:
+    nom: David Brown
+    profil: employe
+    mot_de_passe: "pbkdf2_sha256$200000$2fd9ff3f51d840b2869a668f8c761784$2398727515364d8ef4e45c547b5dfed1e01a6aad2d8dbe7b43e9200d2d71881a"
+
+  clara.smith:
+    nom: Clara Smith
+    profil: manager
+    mot_de_passe: "pbkdf2_sha256$200000$4bdc5f8e8b13ef780ed6b8002add7c4d$2d1ab3640645c19f81552af478da72c14f048204a744818e13a3207a40e5ff5d"
+
+  paul.durand:
+    nom: Paul Durand
+    profil: finance
+    mot_de_passe: "pbkdf2_sha256$200000$5f36207bbfde9e562dc200906d3128b3$538e7f6849477d17b4091672ee44c86da15c55cba80cc8940354af082dd7c93d"
+
+  marc.lefevre:
+    nom: Marc Lefèvre
+    profil: admin
+    mot_de_passe: "pbkdf2_sha256$200000$486e57a55d48e97d6f0bf0ac60307f48$2b8337e1311f8d773a6d247452f33c123030c7aa247080cb100d5de12dc0d70d"
