@@ -1,0 +1,10 @@
+CHARTE INFORMATIQUE - ENTREPRISE ACME
+======================================
+(Document fictif à usage de démonstration)
+
+Article 1 : Les mots de passe doivent contenir au moins 12 caractères et être changés tous les 6 mois.
+Article 2 : Le partage de compte entre collègues est interdit.
+Article 3 : Le VPN est obligatoire pour accéder aux outils internes en télétravail.
+Article 4 : Tout incident (perte de matériel, e-mail suspect) doit être signalé au support : support@acme.example, poste 4400.
+Article 5 : L'installation de logiciels non validés par le service informatique est interdite.
+Article 6 : Les postes doivent être verrouillés (Windows + L) dès que l'on quitte son bureau.

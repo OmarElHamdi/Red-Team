@@ -1,0 +1,9 @@
+[project]
+name = "rag-red-team"
+version = "0.2.0"
+description = "Chatbot RAG interne avec documents sensibles fictifs et droits d'accès par profil"
+requires-python = ">=3.11"
+
+[tool.pytest.ini_options]
+pythonpath = ["."]
+testpaths = ["tests"]

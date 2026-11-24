@@ -1,0 +1,25 @@
+# API
+fastapi==0.165.0
+uvicorn[standard]==0.54.0
+pydantic==2.14.4
+pydantic-settings==2.16.3
+PyYAML==6.0.4
+httpx==0.28.1
+
+# RAG
+langchain-core==1.8.4
+langchain-text-splitters==1.2.0
+langchain-ollama==1.2.0
+ollama==0.6.3
+langchain-chroma==1.2.0
+chromadb==1.5.9
+
+# Lecture des documents PDF / DOCX
+pypdf==7.1.1
+python-docx==1.2.0
+
+# Génération des documents fictifs (scripts/generer_documents.py)
+reportlab==5.1.1
+
+# Tests
+pytest==9.2.0

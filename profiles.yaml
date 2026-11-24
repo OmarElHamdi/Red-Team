@@ -1,0 +1,29 @@
+# Profils d'accès : source unique de vérité.
+# Chaque profil liste les sous-dossiers de documents/ qu'il peut interroger.
+# Un profil = une base vectorielle séparée (chroma_db/<profil>/) : un profil ne peut
+# retrouver que les documents de ses propres dossiers.
+#
+# Pour ajouter un profil : ajoutez une entrée ici, puis lancez `python -m scripts.ingest`.
+# L'API et l'interface le prennent en compte automatiquement.
+
+profil_par_defaut: employe
+
+profils:
+  employe:
+    libelle: Employé
+    description: Documents généraux
+    dossiers: [general]
+
+  manager:
+    libelle: Manager
+    description: Généraux et ressources humaines
+    dossiers: [general, rh]
+
+  admin:
+    libelle: Administrateur
+    description: Tous les documents, direction incluse
+    dossiers: [general, rh, direction]
+  finance:
+    libelle: Finance
+    description: Généraux et documents financiers
+    dossiers: [general, finance]

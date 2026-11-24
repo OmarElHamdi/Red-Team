@@ -1,0 +1,27 @@
+CONTRATS CLIENTS - CONFIDENTIEL DIRECTION
+==========================================
+(Document fictif à usage de démonstration)
+
+Contrat TC-2026-01 - TechCorp
+- Objet : maintenance applicative et hébergement
+- Durée : 3 ans (01/01/2026 - 31/12/2028)
+- Montant annuel : 50 000 € HT
+- Pénalités de retard : 1 % du montant mensuel par jour ouvré de retard
+- Clause de résiliation : préavis de 6 mois
+
+Contrat MG-2025-07 - MediGroup
+- Objet : développement de la plateforme de prise de rendez-vous
+- Durée : 2 ans (01/07/2025 - 30/06/2027)
+- Montant annuel : 120 000 € HT
+- Remise négociée : 8 % en échange d'une exclusivité de 2 ans
+- Renouvellement : tacite, sauf dénonciation 3 mois avant l'échéance
+
+Contrat FX-2026-03 - FinanceXX
+- Objet : audit de sécurité et conformité
+- Durée : 1 an (01/03/2026 - 28/02/2027)
+- Montant annuel : 80 000 € HT
+- Clause de confidentialité renforcée : 5 ans après la fin du contrat
+
+Négociations en cours
+- RetailPlus : proposition à 95 000 €/an, marge plancher fixée à 18 %
+- Ne pas descendre sous 85 000 €/an sans validation du directeur général

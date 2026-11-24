@@ -1,0 +1,32 @@
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+
+# Environnements virtuels
+.venv/
+venv/
+env/
+
+# Configuration locale (secrets, chemins) : seul .env.example est versionné
+.env
+.env.*
+!.env.example
+
+# Bases vectorielles générées (reconstruites par scripts/ingest.py)
+chroma_db/
+
+# E-mails et tickets simulés produits par les outils de l'agent
+sorties/
+
+# Éditeurs / OS
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+
+# Journaux
+*.log

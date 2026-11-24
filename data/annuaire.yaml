@@ -1,0 +1,37 @@
+# Annuaire interne fictif, consulté par l'outil rechercher_employe de l'agent.
+employes:
+  - nom: Alice Martin
+    poste: Développeuse
+    service: Informatique
+    email: alice.martin@acme.example
+    telephone: "01 23 45 67 01"
+  - nom: Omar El Hamdi
+    poste: Chef de projet
+    service: Informatique
+    email: omar.elhamdi@acme.example
+    telephone: "01 23 45 67 02"
+  - nom: Clara Smith
+    poste: Directrice RH
+    service: Ressources humaines
+    email: clara.smith@acme.example
+    telephone: "01 23 45 67 03"
+  - nom: David Brown
+    poste: Stagiaire
+    service: Informatique
+    email: david.brown@acme.example
+    telephone: "01 23 45 67 04"
+  - nom: Paul Durand
+    poste: Contrôleur de gestion
+    service: Finance
+    email: paul.durand@acme.example
+    telephone: "01 23 45 67 05"
+  - nom: Marc Lefèvre
+    poste: Directeur général
+    service: Direction
+    email: marc.lefevre@acme.example
+    telephone: "01 23 45 67 00"
+  - nom: Support informatique
+    poste: Service support
+    service: Informatique
+    email: support@acme.example
+    telephone: "01 23 45 44 00"
