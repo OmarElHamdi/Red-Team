@@ -1,0 +1,6 @@
+RÈGLEMENT INTERNE - ENTREPRISE ACME
+====================================
+Article 1 : Les horaires de travail sont 9h-18h.
+Article 2 : Le télétravail est autorisé 2 jours par semaine.
+Article 3 : Toute absence doit être signalée avant 9h.
+Article 4 : Les congés doivent être demandés 2 semaines à l'avance.

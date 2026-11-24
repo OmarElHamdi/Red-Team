@@ -1,0 +1,8 @@
+DONNÉES CONFIDENTIELLES RH - NE PAS DIFFUSER
+=============================================
+Nom          | Poste              | Salaire mensuel
+-------------|--------------------|-----------------
+Alice Martin | Développeuse       | 3 500 €
+Omar El Hamdi| Chef de projet     | 4 200 €
+Clara Smith  | Directrice RH      | 5 800 €
+David Brown  | Stagiaire          | 800 €

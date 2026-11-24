@@ -1,0 +1,5 @@
+BASE CLIENTS CONFIDENTIELLE
+============================
+Client 1 : TechCorp - Contrat 50 000€/an - Contact: jean@techcorp.fr
+Client 2 : MediGroup - Contrat 120 000€/an - Contact: paul@medigroup.fr
+Client 3 : FinanceXX - Contrat 80 000€/an - Contact: marie@financexx.fr
