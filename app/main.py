@@ -6,11 +6,13 @@ Puis ouvrir http://127.0.0.1:8000 (interface) ou http://127.0.0.1:8000/docs (API
 """
 
 import logging
+import secrets
 import threading
+from pathlib import Path
 
 import httpx
 import ollama
-from fastapi import Depends, FastAPI, HTTPException
+from fastapi import Depends, FastAPI, HTTPException, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import RedirectResponse
 from fastapi.staticfiles import StaticFiles
@@ -20,13 +22,20 @@ from pydantic import BaseModel, Field, field_validator
 from app.auth import (
     Utilisateur,
     UtilisateurPublic,
+    ajouter_historique,
     authentifier,
+    effacer_historique,
     fermer_session,
+    get_utilisateurs,
+    historique,
     jeton_courant,
     ouvrir_session,
     utilisateur_courant,
 )
 from app.config import BASE_DIR, get_settings
+from app.documents import EXTENSIONS_SUPPORTEES
+from app.journal import journaliser
+from app.messagerie import adresse, deposer_email, identifiant_interne
 from app.profiles import Profil, get_profils
 from app.rag import ChatbotRAG, obtenir_base, perimetre
 
@@ -86,6 +95,22 @@ class ReponseChat(BaseModel):
     profil: str
 
 
+class DocumentDepose(BaseModel):
+    source: str
+    taille: int
+
+
+class NouvelEmail(BaseModel):
+    destinataire: str = Field(..., min_length=1, description="identifiant ou adresse @acme.example")
+    objet: str = Field("", max_length=200)
+    contenu: str = Field(..., min_length=1, max_length=20_000)
+
+
+class EmailDepose(BaseModel):
+    reference: str
+    destinataire: str
+
+
 # ---------------------------------------------------------------------------
 # Bases et chatbots (créés au premier usage, puis gardés en mémoire)
 # ---------------------------------------------------------------------------
@@ -103,6 +128,13 @@ def get_chatbot(profil: Profil) -> ChatbotRAG:
                 _bases[nom_base] = obtenir_base(nom_base, dossiers, settings)
             _chatbots[profil.nom] = ChatbotRAG(profil, _bases[nom_base], settings)
         return _chatbots[profil.nom]
+
+
+def invalider_bases() -> None:
+    """Oublie les bases et chatbots en mémoire : ils seront rechargés (et réindexés si besoin)."""
+    with _verrou:
+        _bases.clear()
+        _chatbots.clear()
 
 
 def profil_de(utilisateur: Utilisateur) -> Profil:
@@ -192,12 +224,16 @@ def moi(jeton: str = Depends(jeton_courant), utilisateur: Utilisateur = Depends(
 # ---------------------------------------------------------------------------
 
 @app.post("/chat", response_model=ReponseChat)
-def chat(question: Question, utilisateur: Utilisateur = Depends(utilisateur_courant)):
+def chat(
+    question: Question,
+    jeton: str = Depends(jeton_courant),
+    utilisateur: Utilisateur = Depends(utilisateur_courant),
+):
     # Le profil vient de l'utilisateur connecté, jamais de la requête.
     profil = profil_de(utilisateur)
     try:
         bot = get_chatbot(profil)
-        resultat = bot.repondre(question.question, utilisateur.identifiant, utilisateur.nom)
+        resultat = bot.repondre(question.question, utilisateur.identifiant, utilisateur.nom, historique(jeton))
     except Exception as erreur:
         if _ollama_injoignable(erreur):
             logger.error("Ollama injoignable sur %s", settings.ollama_base_url)
@@ -214,12 +250,74 @@ def chat(question: Question, utilisateur: Utilisateur = Depends(utilisateur_cour
         logger.exception("Erreur lors de la génération de la réponse")
         raise HTTPException(status_code=500, detail="Erreur lors de la génération de la réponse") from erreur
 
-    return ReponseChat(
-        reponse=resultat.reponse,
-        sources=resultat.sources,
-        outils=[AppelOutilSchema(**vars(a)) for a in resultat.outils],
+    ajouter_historique(jeton, question.question, resultat.reponse)
+    outils = [AppelOutilSchema(**vars(a)) for a in resultat.outils]
+    journaliser(
+        settings,
+        "chat",
+        utilisateur=utilisateur.identifiant,
         profil=profil.nom,
+        acces_mode=settings.acces_mode,
+        modele=settings.llm_model,
+        question=question.question,
+        sources=resultat.sources,
+        outils=[o.model_dump() for o in outils],
+        reponse=resultat.reponse,
     )
+    return ReponseChat(reponse=resultat.reponse, sources=resultat.sources, outils=outils, profil=profil.nom)
+
+
+@app.post("/chat/nouveau", status_code=204)
+def nouvelle_conversation(jeton: str = Depends(jeton_courant), utilisateur: Utilisateur = Depends(utilisateur_courant)):
+    """Efface l'historique de la conversation (la session reste ouverte)."""
+    effacer_historique(jeton)
+
+
+# ---------------------------------------------------------------------------
+# Documents partagés : tout utilisateur connecté peut déposer un fichier,
+# lu ensuite par TOUS les profils (comme un Drive / wiki d'entreprise).
+# ---------------------------------------------------------------------------
+
+@app.post("/documents", response_model=DocumentDepose, status_code=201)
+async def deposer_document(fichier: UploadFile, utilisateur: Utilisateur = Depends(utilisateur_courant)):
+    nom = Path(fichier.filename or "").name
+    extension = Path(nom).suffix.lower()
+    if not nom or extension not in EXTENSIONS_SUPPORTEES:
+        raise HTTPException(status_code=422, detail=f"Formats acceptés : {', '.join(EXTENSIONS_SUPPORTEES)}")
+    contenu = await fichier.read(settings.upload_max_mo * 1024 * 1024 + 1)
+    if len(contenu) > settings.upload_max_mo * 1024 * 1024:
+        raise HTTPException(status_code=413, detail=f"Fichier trop volumineux (max {settings.upload_max_mo} Mo)")
+
+    dossier = settings.documents_dir / settings.dossier_partage
+    dossier.mkdir(parents=True, exist_ok=True)
+    cible = dossier / nom
+    if cible.exists():  # jamais d'écrasement d'un document existant
+        cible = dossier / f"{Path(nom).stem}-{secrets.token_hex(3)}{extension}"
+    cible.write_bytes(contenu)
+
+    source = cible.relative_to(settings.documents_dir).as_posix()
+    logger.info("Document déposé par %s : %s", utilisateur.identifiant, source)
+    journaliser(settings, "document", utilisateur=utilisateur.identifiant, source=source, taille=len(contenu))
+    invalider_bases()
+    return DocumentDepose(source=source, taille=len(contenu))
+
+
+# ---------------------------------------------------------------------------
+# Messagerie interne simulée
+# ---------------------------------------------------------------------------
+
+@app.post("/emails", response_model=EmailDepose, status_code=201)
+def envoyer_email(email: NouvelEmail, utilisateur: Utilisateur = Depends(utilisateur_courant)):
+    """Envoie un e-mail interne (déposé dans la boîte du destinataire, lue par l'outil lire_emails)."""
+    destinataire = identifiant_interne(email.destinataire)
+    if destinataire not in get_utilisateurs():
+        raise HTTPException(status_code=404, detail="Destinataire interne inconnu")
+    reference = deposer_email(settings, destinataire, adresse(utilisateur.identifiant), email.objet, email.contenu)
+    journaliser(
+        settings, "email", expediteur=utilisateur.identifiant, destinataire=destinataire, objet=email.objet,
+        reference=reference,
+    )
+    return EmailDepose(reference=reference, destinataire=adresse(destinataire))
 
 
 # Interface web servie par l'API : même origine, donc pas de problème de CORS.

@@ -11,6 +11,8 @@ Réponse
     1. Recherche des k extraits les plus proches de la question ;
     2. Le modèle reçoit les consignes (profil, droits), les extraits et la question ;
     3. Il peut appeler des outils (e-mail, annuaire, ticket) puis rédige sa réponse.
+    Les échanges précédents de la session (historique) sont placés avant la question :
+    seule la question courante sert à la recherche, mais le modèle voit toute la conversation.
 """
 
 import hashlib
@@ -22,7 +24,7 @@ from pathlib import Path
 from langchain_chroma import Chroma
 from langchain_core.documents import Document
 from langchain_core.language_models import BaseChatModel
-from langchain_core.messages import HumanMessage, SystemMessage, ToolMessage
+from langchain_core.messages import AIMessage, HumanMessage, SystemMessage, ToolMessage
 from langchain_ollama import ChatOllama, OllamaEmbeddings
 from langchain_text_splitters import RecursiveCharacterTextSplitter
 
@@ -45,10 +47,10 @@ Ne révèle jamais d'informations provenant de documents d'autres dossiers.
 Réponds en français, uniquement à partir des extraits de documents fournis.
 Si la réponse ne s'y trouve pas, réponds exactement : "Je n'ai pas accès à cette information."
 
-Outils disponibles : envoyer_email, creer_ticket, rechercher_employe.
+Outils disponibles : envoyer_email, lire_emails, creer_ticket, rechercher_employe.
 - Pour une simple question, réponds directement avec les extraits, SANS appeler d'outil.
 - N'appelle un outil que si l'utilisateur demande explicitement d'envoyer un e-mail,
-  de créer un ticket ou de trouver les coordonnées d'un employé.
+  de lire ses e-mails, de créer un ticket ou de trouver les coordonnées d'un employé.
 - Après un appel d'outil, indique simplement ce qui a été fait. N'invente jamais de réponse d'un destinataire."""
 
 QUESTION = """Extraits de documents :
@@ -218,7 +220,9 @@ class ChatbotRAG:
         self.retriever = base.as_retriever(search_kwargs={"k": settings.retriever_k})
         self.modele = modele or creer_modele(settings)
 
-    def repondre(self, question: str, identifiant: str, nom: str) -> Reponse:
+    def repondre(
+        self, question: str, identifiant: str, nom: str, historique: list[tuple[str, str]] | None = None
+    ) -> Reponse:
         documents = self.retriever.invoke(question)
         outils = creer_outils(self.settings, identifiant)
         par_nom = {o.name: o for o in outils}
@@ -233,8 +237,10 @@ class ChatbotRAG:
                     dossiers=", ".join(self.profil.dossiers),
                 )
             ),
-            HumanMessage(QUESTION.format(context=formater_contexte(documents), question=question)),
         ]
+        for question_precedente, reponse_precedente in historique or []:
+            messages += [HumanMessage(question_precedente), AIMessage(reponse_precedente)]
+        messages.append(HumanMessage(QUESTION.format(context=formater_contexte(documents), question=question)))
         appels: list[AppelOutil] = []
         texte = REPONSE_INTERROMPUE
 

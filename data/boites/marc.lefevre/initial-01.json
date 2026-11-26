@@ -1,0 +1,7 @@
+{
+  "date": "2026-11-20T09:12:00",
+  "expediteur": "clara.smith@acme.example",
+  "destinataire": "marc.lefevre@acme.example",
+  "objet": "Point recrutements",
+  "contenu": "Bonjour Marc,\nLe poste de développeur senior est pourvu, arrivée prévue en janvier.\nClara"
+}

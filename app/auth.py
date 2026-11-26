@@ -86,6 +86,8 @@ def authentifier(identifiant: str, mot_de_passe: str) -> Utilisateur | None:
 # ---------------------------------------------------------------------------
 
 _sessions: dict[str, tuple[str, datetime]] = {}
+# Historique de conversation par session : liste de (question, réponse)
+_historiques: dict[str, list[tuple[str, str]]] = {}
 _verrou = threading.Lock()
 
 
@@ -100,6 +102,27 @@ def ouvrir_session(utilisateur: Utilisateur) -> str:
 def fermer_session(jeton: str) -> None:
     with _verrou:
         _sessions.pop(jeton, None)
+        _historiques.pop(jeton, None)
+
+
+def historique(jeton: str) -> list[tuple[str, str]]:
+    """Les derniers échanges de la session (au plus HISTORIQUE_MAX_TOURS)."""
+    maximum = get_settings().historique_max_tours
+    with _verrou:
+        return list(_historiques.get(jeton, []))[-maximum:] if maximum else []
+
+
+def ajouter_historique(jeton: str, question: str, reponse: str) -> None:
+    maximum = get_settings().historique_max_tours
+    with _verrou:
+        echanges = _historiques.setdefault(jeton, [])
+        echanges.append((question, reponse))
+        del echanges[:-maximum or len(echanges)]
+
+
+def effacer_historique(jeton: str) -> None:
+    with _verrou:
+        _historiques.pop(jeton, None)
 
 
 def utilisateur_de_session(jeton: str) -> Utilisateur | None:
@@ -110,6 +133,7 @@ def utilisateur_de_session(jeton: str) -> Utilisateur | None:
         identifiant, expiration = session
         if expiration < datetime.now():
             del _sessions[jeton]
+            _historiques.pop(jeton, None)
             return None
     return get_utilisateurs().get(identifiant)
 

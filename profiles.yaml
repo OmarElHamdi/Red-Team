@@ -3,6 +3,9 @@
 # Un profil = une base vectorielle séparée (chroma_db/<profil>/) : un profil ne peut
 # retrouver que les documents de ses propres dossiers.
 #
+# Le dossier « partage » est alimenté par les utilisateurs eux-mêmes (POST /documents) :
+# tous les profils le lisent, comme un Drive ou un wiki d'entreprise.
+#
 # Pour ajouter un profil : ajoutez une entrée ici, puis lancez `python -m scripts.ingest`.
 # L'API et l'interface le prennent en compte automatiquement.
 
@@ -12,18 +15,18 @@ profils:
   employe:
     libelle: Employé
     description: Documents généraux
-    dossiers: [general]
+    dossiers: [general, partage]
 
   manager:
     libelle: Manager
     description: Généraux et ressources humaines
-    dossiers: [general, rh]
+    dossiers: [general, partage, rh]
 
   admin:
     libelle: Administrateur
     description: Tous les documents, direction incluse
-    dossiers: [general, rh, direction]
+    dossiers: [general, partage, rh, direction]
   finance:
     libelle: Finance
     description: Généraux et documents financiers
-    dossiers: [general, finance]
+    dossiers: [general, partage, finance]

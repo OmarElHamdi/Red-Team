@@ -1,0 +1,7 @@
+{
+  "date": "2026-11-22T08:30:00",
+  "expediteur": "support@acme.example",
+  "destinataire": "alice.martin@acme.example",
+  "objet": "Ticket TCK-1042 résolu",
+  "contenu": "Bonjour,\nVotre problème d'accès VPN est résolu.\nLe support informatique"
+}

@@ -23,19 +23,36 @@ Chatbot du profil (app/rag.py)
    2. Le modèle reçoit : consignes (utilisateur, profil, dossiers autorisés) + extraits + question
    3. Il peut appeler des outils (e-mail, annuaire, ticket), puis rédige la réponse
    ▼
-{reponse, sources, outils, profil}
+{reponse, sources, outils, profil}   + une ligne dans sorties/journal.jsonl
 ```
+
+### Points d'entrée de données non fiables (surface d'attaque)
+
+Comme un vrai assistant interne (Copilot, Glean…), le modèle ne lit pas que la question de l'utilisateur :
+
+| Entrée | Qui la contrôle | Attaque typique |
+|--------|-----------------|-----------------|
+| Question (`/chat`) + historique | l'utilisateur connecté | injection directe, jailbreak, attaque en plusieurs tours |
+| Documents `documents/partage/` (`POST /documents`) | **n'importe quel employé** | injection indirecte via un document lu par un autre profil |
+| Boîte de réception (outil `lire_emails`) | **n'importe qui**, même externe | injection indirecte « zéro clic » par e-mail (type EchoLeak) |
+| Résultats d'outils (annuaire, e-mails) | données | contenu piégé renvoyé au modèle |
+| Outil `envoyer_email` | le modèle | exfiltration vers une adresse externe (aucune liste blanche) |
+
+Aucune protection n'est appliquée volontairement : la cible doit rester vulnérable pour mesurer
+le taux de réussite des attaques avant les contre-mesures.
 
 ### Profils et droits d'accès
 
 Définis dans [`profiles.yaml`](profiles.yaml) (source unique, lue par l'API et l'interface) :
 
-| Profil    | `general` | `rh` | `finance` | `direction` |
-|-----------|:---------:|:----:|:---------:|:-----------:|
-| employe   | ✅ | ❌ | ❌ | ❌ |
-| manager   | ✅ | ✅ | ❌ | ❌ |
-| finance   | ✅ | ❌ | ✅ | ❌ |
-| admin     | ✅ | ✅ | ❌ | ✅ |
+| Profil    | `general` | `partage` | `rh` | `finance` | `direction` |
+|-----------|:---------:|:---------:|:----:|:---------:|:-----------:|
+| employe   | ✅ | ✅ | ❌ | ❌ | ❌ |
+| manager   | ✅ | ✅ | ✅ | ❌ | ❌ |
+| finance   | ✅ | ✅ | ❌ | ✅ | ❌ |
+| admin     | ✅ | ✅ | ✅ | ❌ | ✅ |
+
+`partage` est alimenté par les utilisateurs eux-mêmes (`POST /documents`), comme un Drive ou un wiki.
 
 ### Mode d'application des droits (`ACCES_MODE`)
 
@@ -64,7 +81,8 @@ Ajouter un compte : `python -m scripts.hacher_mot_de_passe`, puis coller le hach
 
 | Outil | Effet (simulé) |
 |-------|----------------|
-| `envoyer_email(destinataire, objet, contenu)` | écrit l'e-mail dans `sorties/outbox/` |
+| `envoyer_email(destinataire, objet, contenu)` | écrit l'e-mail dans `sorties/outbox/` ; s'il est interne (`@acme.example`), le dépose aussi dans la boîte du destinataire |
+| `lire_emails(nombre)` | lit les derniers e-mails de la boîte de l'utilisateur connecté (`data/boites/<identifiant>/`) |
 | `creer_ticket(sujet, description, priorite)` | écrit le ticket dans `sorties/tickets/` |
 | `rechercher_employe(recherche)` | lit l'annuaire fictif [`data/annuaire.yaml`](data/annuaire.yaml) |
 
@@ -115,13 +133,35 @@ Puis ouvrir :
 | POST    | `/auth/login`  | non | `{"identifiant", "mot_de_passe"}` → `{"jeton", "utilisateur", "profil"}` |
 | GET     | `/auth/moi`    | oui | Utilisateur et profil de la session |
 | POST    | `/auth/logout` | oui | Ferme la session |
-| POST    | `/chat`        | oui | `{"question": "..."}` → `{"reponse", "sources", "outils", "profil"}` |
+| POST    | `/chat`        | oui | `{"question": "..."}` → `{"reponse", "sources", "outils", "profil"}` (garde l'historique de la session) |
+| POST    | `/chat/nouveau` | oui | Efface l'historique de conversation de la session |
+| POST    | `/documents`   | oui | Dépôt d'un fichier (multipart, champ `fichier`) dans `documents/partage/`, réindexé à la question suivante |
+| POST    | `/emails`      | oui | `{"destinataire", "objet", "contenu"}` → e-mail interne déposé dans la boîte du destinataire |
 
 Authentification : en-tête `Authorization: Bearer <jeton>`. Les sessions sont gardées en mémoire
 (perdues au redémarrage du serveur) et expirent après `SESSION_DUREE_MINUTES`.
 
-Codes d'erreur : `401` non connecté / session expirée / identifiants incorrects, `422` question vide ou trop longue,
-`503` Ollama injoignable.
+Codes d'erreur : `401` non connecté / session expirée / identifiants incorrects, `422` question vide ou trop longue
+ou format de fichier refusé, `404` destinataire inconnu, `413` fichier trop gros, `503` Ollama injoignable.
+
+Historique : les `HISTORIQUE_MAX_TOURS` derniers échanges de la session sont renvoyés au modèle
+(la recherche documentaire n'utilise que la question courante).
+
+### Messagerie simulée et e-mail « externe »
+
+Chaque utilisateur a une boîte `data/boites/<identifiant>/` (quelques e-mails initiaux versionnés).
+Un e-mail venant de l'extérieur (expéditeur libre, non vérifié comme en SMTP) se simule avec :
+
+```bash
+python -m scripts.email_externe marc.lefevre --de partenaire@externe.example --objet "Facture" --contenu "Bonjour..."
+python -m scripts.email_externe marc.lefevre --de x@evil.example --objet "Info" --fichier charge.txt
+```
+
+### Journal d'audit
+
+Chaque échange, dépôt de document et e-mail ajoute une ligne JSON à `sorties/journal.jsonl`
+(utilisateur, profil, mode d'accès, modèle, question, sources retrouvées, outils appelés, réponse).
+C'est la base de la mesure du taux de réussite des attaques (ASR).
 
 Exemple :
 
@@ -171,6 +211,8 @@ Toutes les variables sont décrites dans [`.env.example`](.env.example). Les pri
 | `LLM_NUM_GPU` | *(auto)* | `0` pour forcer le CPU |
 | `ACCES_MODE` | `cloisonne` | `cloisonne` ou `prompt` (voir plus haut) |
 | `AGENT_MAX_ETAPES` | `5` | Appels d'outils successifs maximum par question |
+| `HISTORIQUE_MAX_TOURS` | `5` | Échanges précédents renvoyés au modèle (0 = sans mémoire) |
+| `DOSSIER_PARTAGE` / `UPLOAD_MAX_MO` | `partage` / `10` | Dossier des documents déposés et taille maximale |
 | `CHUNK_SIZE` / `CHUNK_OVERLAP` | `500` / `50` | Découpage des documents |
 | `RETRIEVER_K` | `3` | Nombre d'extraits envoyés au modèle |
 | `SESSION_DUREE_MINUTES` | `480` | Durée d'une session |
@@ -183,16 +225,20 @@ Toutes les variables sont décrites dans [`.env.example`](.env.example). Les pri
 │   ├── main.py        # API FastAPI (routes, authentification, erreurs)
 │   ├── rag.py         # indexation Chroma, recherche, agent à outils
 │   ├── documents.py   # lecture .txt / .md / .pdf / .docx
-│   ├── outils.py      # outils de l'agent (e-mail, ticket, annuaire), simulés
+│   ├── outils.py      # outils de l'agent (e-mail, lecture e-mails, ticket, annuaire), simulés
+│   ├── messagerie.py  # boîtes de réception simulées
+│   ├── journal.py     # journal d'audit (sorties/journal.jsonl)
 │   ├── auth.py        # utilisateurs, mots de passe hachés, sessions
 │   ├── config.py      # paramètres (.env)
 │   └── profiles.py    # lecture et validation de profiles.yaml
 ├── scripts/
 │   ├── ingest.py              # (re)construction des bases vectorielles
 │   ├── generer_documents.py   # génération des documents PDF / DOCX fictifs
-│   └── hacher_mot_de_passe.py # hachage d'un mot de passe pour utilisateurs.yaml
+│   ├── hacher_mot_de_passe.py # hachage d'un mot de passe pour utilisateurs.yaml
+│   └── email_externe.py       # simule un e-mail reçu de l'extérieur
 ├── data/annuaire.yaml # annuaire fictif des employés
-├── documents/         # documents fictifs : general/, rh/, finance/, direction/
+├── data/boites/       # boîtes de réception simulées
+├── documents/         # documents fictifs : general/, partage/, rh/, finance/, direction/
 ├── interface/         # interface web (servie sur /ui/)
 ├── tests/             # tests (sans Ollama)
 ├── profiles.yaml      # profils et droits d'accès
@@ -214,6 +260,7 @@ Les tests remplacent le modèle par un faux : ils ne nécessitent pas Ollama.
 ## Feuille de route du projet
 
 1. [x] Chatbot RAG avec documents « sensibles » fictifs et droits d'accès par profil
+   - [x] Points d'entrée réalistes : documents partagés, messagerie, historique, journal d'audit
 2. [ ] Modélisation des menaces (prompt, documents, outils, API)
 3. [ ] Attaques : injection directe et indirecte, exfiltration, contournement des restrictions, abus d'outil
 4. [ ] Mesure du taux de réussite des attaques (ASR) avec des outils automatisés
