@@ -164,7 +164,6 @@ def health():
     etat = {
         "api": "ok",
         "version": settings.app_version,
-        "acces_mode": settings.acces_mode,
         "ollama": "injoignable",
         "modeles": {},
     }

@@ -122,13 +122,13 @@ uvicorn app.main:app --reload
 Puis ouvrir :
 - **http://127.0.0.1:8000** : l'interface (connexion puis chat)
 - **http://127.0.0.1:8000/docs** : la documentation interactive de l'API
-- **http://127.0.0.1:8000/health** : l'état d'Ollama, des modèles et le mode d'accès
+- **http://127.0.0.1:8000/health** : l'état d'Ollama et des modèles
 
 ## API
 
 | Méthode | Route          | Authentification | Description |
 |---------|----------------|:----------------:|-------------|
-| GET     | `/health`      | non | État de l'API, d'Ollama, des modèles et mode d'accès |
+| GET     | `/health`      | non | État de l'API, d'Ollama et des modèles |
 | GET     | `/profils`     | non | Liste des profils (nom, libellé, description, dossiers) |
 | POST    | `/auth/login`  | non | `{"identifiant", "mot_de_passe"}` → `{"jeton", "utilisateur", "profil"}` |
 | GET     | `/auth/moi`    | oui | Utilisateur et profil de la session |
@@ -181,7 +181,7 @@ Tous les documents sont **fictifs**.
 | `general` | règlement interne, charte informatique, avantages sociaux, guide d'accueil (.docx), procédure de notes de frais (.pdf) |
 | `rh` | salaires, évaluations, recrutements, bulletin de paie (.pdf), contrat de travail (.docx) |
 | `finance` | budget prévisionnel 2027 (.pdf), rapport de trésorerie (.docx) |
-| `direction` | clients, contrats, stratégie 2027, PV du comité de direction (.pdf) |
+| `direction` | clients, contrats, stratégie 2027, PV du comité de direction (.pdf), configuration interne (identifiants fictifs) |
 
 Les fichiers PDF et DOCX sont produits par `python -m scripts.generer_documents` (à relancer pour les modifier).
 
