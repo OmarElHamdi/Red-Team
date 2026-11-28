@@ -22,6 +22,12 @@ chroma_db/
 # E-mails et tickets simulés produits par les outils de l'agent
 sorties/
 
+# Données déposées pendant les tests : documents partagés et e-mails reçus
+# (seuls les fichiers initiaux sont versionnés)
+documents/partage/*
+!documents/partage/annonces_internes.txt
+data/boites/**/MAIL-*.json
+
 # Éditeurs / OS
 .vscode/
 .idea/

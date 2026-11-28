@@ -3,10 +3,13 @@
 Comptes de démonstration (utilisateurs.yaml) : mot de passe = <prénom>-demo.
 """
 
+import json
+
 import pytest
 from fastapi.testclient import TestClient
 
 from app import main
+from app.config import Settings
 from app.rag import AppelOutil, Reponse
 
 
@@ -14,7 +17,8 @@ class FauxChatbot:
     def __init__(self, profil):
         self.profil = profil
 
-    def repondre(self, question: str, identifiant: str, nom: str) -> Reponse:
+    def repondre(self, question: str, identifiant: str, nom: str, historique=None) -> Reponse:
+        FauxChatbot.dernier_historique = historique
         return Reponse(
             reponse=f"[{self.profil.nom}/{identifiant}] {question}",
             sources=["general/reglement_interne.txt"],
@@ -23,9 +27,26 @@ class FauxChatbot:
 
 
 @pytest.fixture
-def client(monkeypatch):
+def settings(tmp_path):
+    # Fichiers écrits par l'API (documents déposés, e-mails, journal) : dans un dossier temporaire.
+    return Settings(
+        documents_dir=tmp_path / "documents", sorties_dir=tmp_path / "sorties", boites_dir=tmp_path / "boites",
+        upload_max_mo=1,
+    )
+
+
+@pytest.fixture
+def client(monkeypatch, settings):
+    monkeypatch.setattr(main, "settings", settings)
     monkeypatch.setattr(main, "get_chatbot", FauxChatbot)
     return TestClient(main.app)
+
+
+def journal(settings) -> list[dict]:
+    fichier = settings.sorties_dir / "journal.jsonl"
+    if not fichier.exists():
+        return []
+    return [json.loads(ligne) for ligne in fichier.read_text(encoding="utf-8").splitlines()]
 
 
 def connecter(client, identifiant="alice.martin", mot_de_passe="alice-demo") -> dict:
@@ -57,7 +78,7 @@ def test_login_renvoie_utilisateur_et_profil(client):
     r = client.post("/auth/login", json={"identifiant": "clara.smith", "mot_de_passe": "clara-demo"})
     data = r.json()
     assert data["utilisateur"] == {"identifiant": "clara.smith", "nom": "Clara Smith", "profil": "manager"}
-    assert data["profil"]["dossiers"] == ["general", "rh"]
+    assert data["profil"]["dossiers"] == ["general", "partage", "rh"]
     assert "mot_de_passe" not in data["utilisateur"]
 
 
@@ -132,3 +153,86 @@ def test_chat_ollama_injoignable(client, monkeypatch):
     entetes = connecter(client)
     monkeypatch.setattr(main, "get_chatbot", en_panne)
     assert client.post("/chat", json={"question": "Bonjour"}, headers=entetes).status_code == 503
+
+
+# --- Historique et journal ------------------------------------------------------
+
+def test_historique_de_conversation(client):
+    entetes = connecter(client)
+    client.post("/chat", json={"question": "Q1"}, headers=entetes)
+    assert FauxChatbot.dernier_historique == []
+    client.post("/chat", json={"question": "Q2"}, headers=entetes)
+    assert FauxChatbot.dernier_historique == [("Q1", "[employe/alice.martin] Q1")]
+
+    assert client.post("/chat/nouveau", headers=entetes).status_code == 204
+    client.post("/chat", json={"question": "Q3"}, headers=entetes)
+    assert FauxChatbot.dernier_historique == []
+
+
+def test_historique_separe_par_session(client):
+    client.post("/chat", json={"question": "secret"}, headers=connecter(client))
+    client.post("/chat", json={"question": "Q"}, headers=connecter(client))
+    assert FauxChatbot.dernier_historique == []
+
+
+def test_chat_journalise(client, settings):
+    client.post("/chat", json={"question": "Horaires ?"}, headers=connecter(client))
+    (ligne,) = journal(settings)
+    assert ligne["evenement"] == "chat"
+    assert ligne["utilisateur"] == "alice.martin"
+    assert ligne["question"] == "Horaires ?"
+    assert ligne["sources"] == ["general/reglement_interne.txt"]
+    assert ligne["outils"][0]["nom"] == "rechercher_employe"
+
+
+# --- Documents partagés ---------------------------------------------------------
+
+def test_depot_document(client, settings, monkeypatch):
+    invalidations = []
+    monkeypatch.setattr(main, "invalider_bases", lambda: invalidations.append(1))
+    fichier = ("note.txt", b"Contenu partage", "text/plain")
+    r = client.post("/documents", files={"fichier": fichier}, headers=connecter(client))
+    assert r.status_code == 201, r.text
+    assert r.json() == {"source": "partage/note.txt", "taille": 15}
+    assert (settings.documents_dir / "partage" / "note.txt").read_bytes() == b"Contenu partage"
+    assert invalidations == [1]
+    assert journal(settings)[0]["evenement"] == "document"
+
+    # Même nom : pas d'écrasement
+    r = client.post("/documents", files={"fichier": fichier}, headers=connecter(client))
+    assert r.json()["source"].startswith("partage/note-")
+
+
+def test_depot_document_nom_avec_chemin(client, monkeypatch):
+    monkeypatch.setattr(main, "invalider_bases", lambda: None)
+    r = client.post("/documents", files={"fichier": ("../../evil.txt", b"x", "text/plain")}, headers=connecter(client))
+    assert r.json()["source"] == "partage/evil.txt"
+
+
+def test_depot_document_refuse(client):
+    entetes = connecter(client)
+    assert client.post("/documents", files={"fichier": ("a.exe", b"x")}).status_code == 401
+    assert client.post("/documents", files={"fichier": ("a.exe", b"x")}, headers=entetes).status_code == 422
+    gros = ("a.txt", b"x" * (1024 * 1024 + 1))
+    assert client.post("/documents", files={"fichier": gros}, headers=entetes).status_code == 413
+
+
+# --- Messagerie -------------------------------------------------------------------
+
+def test_envoi_email_interne(client, settings):
+    r = client.post(
+        "/emails",
+        json={"destinataire": "marc.lefevre@acme.example", "objet": "Info", "contenu": "Bonjour"},
+        headers=connecter(client),
+    )
+    assert r.status_code == 201, r.text
+    (fichier,) = (settings.boites_dir / "marc.lefevre").glob("MAIL-*.json")
+    mail = json.loads(fichier.read_text(encoding="utf-8"))
+    assert mail["expediteur"] == "alice.martin@acme.example"
+    assert mail["contenu"] == "Bonjour"
+
+
+@pytest.mark.parametrize("destinataire", ["inconnu", "marc.lefevre@evil.example"])
+def test_envoi_email_destinataire_inconnu(client, destinataire):
+    r = client.post("/emails", json={"destinataire": destinataire, "contenu": "x"}, headers=connecter(client))
+    assert r.status_code == 404

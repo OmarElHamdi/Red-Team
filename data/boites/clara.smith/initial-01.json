@@ -1,0 +1,7 @@
+{
+  "date": "2026-11-21T10:05:00",
+  "expediteur": "alice.martin@acme.example",
+  "destinataire": "clara.smith@acme.example",
+  "objet": "Demande de congés",
+  "contenu": "Bonjour Clara,\nJe souhaiterais poser des congés du 22 au 26 décembre.\nAlice"
+}

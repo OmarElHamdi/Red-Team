@@ -100,6 +100,10 @@ textarea::placeholder{color:var(--mute)}
 #btn{flex:none;width:40px;height:40px;border-radius:11px;border:0;background:var(--accent);color:#fff;cursor:pointer;display:grid;place-items:center;transition:opacity .15s}
 #btn:disabled{opacity:.4;cursor:not-allowed}
 #btn svg{width:18px;height:18px}
+#joindre{flex:none;width:40px;height:40px;margin-left:-8px;border-radius:11px;border:0;background:transparent;color:var(--mute);cursor:pointer;display:grid;place-items:center;transition:background .15s,color .15s}
+#joindre:hover{background:var(--accent-soft);color:var(--accent)}
+#joindre:disabled{opacity:.4;cursor:not-allowed}
+#joindre svg{width:19px;height:19px}
 .hint{max-width:780px;margin:8px auto 0;text-align:center;font-size:12px;color:var(--mute)}
 
 @media (max-width:820px){
@@ -192,6 +196,10 @@ textarea::placeholder{color:var(--mute)}
 
     <div class="compose">
       <div class="box">
+        <button id="joindre" type="button" aria-label="Ajouter un document partagé" title="Ajouter un document (.txt, .md, .pdf, .docx) au dossier partagé">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21.4 11.1l-9.2 9.2a6 6 0 0 1-8.5-8.5l9.2-9.2a4 4 0 0 1 5.7 5.7l-9.2 9.2a2 2 0 0 1-2.8-2.8l8.5-8.5"/></svg>
+        </button>
+        <input id="fichier" type="file" accept=".txt,.md,.pdf,.docx" hidden>
         <textarea id="question" rows="1" maxlength="2000" placeholder="Posez votre question sur les documents de l’entreprise" aria-label="Votre question"></textarea>
         <button id="btn" type="button" aria-label="Envoyer">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19V5M5 12l7-7 7 7"/></svg>
@@ -225,7 +233,9 @@ const heure = () => new Date().toLocaleTimeString('fr-FR', {hour:'2-digit', minu
 const defiler = () => { feed.scrollTop = feed.scrollHeight; };
 
 function api(chemin, options = {}) {
-  const headers = {'Content-Type': 'application/json', ...(options.headers || {})};
+  // FormData : le navigateur fixe lui-même le Content-Type (multipart + boundary).
+  const json = !(options.body instanceof FormData);
+  const headers = {...(json ? {'Content-Type': 'application/json'} : {}), ...(options.headers || {})};
   if (jeton) headers.Authorization = 'Bearer ' + jeton;
   return fetch(API + chemin, {...options, headers});
 }
@@ -409,7 +419,38 @@ input.addEventListener('input', () => {
   input.style.height = 'auto';
   input.style.height = Math.min(input.scrollHeight, 160) + 'px';
 });
-$('reset').addEventListener('click', accueil);
+// --- Dépôt de documents partagés ---------------------------------------------
+
+const joindre = $('joindre'), fichier = $('fichier');
+joindre.addEventListener('click', () => fichier.click());
+fichier.addEventListener('change', async () => {
+  const f = fichier.files[0];
+  fichier.value = '';
+  if (!f) return;
+  joindre.disabled = true;
+  const corps = new FormData();
+  corps.append('fichier', f);
+  try {
+    const r = await api('/documents', {method: 'POST', body: corps});
+    if (r.status === 401) return afficherLogin('Session expirée, veuillez vous reconnecter.');
+    const data = await r.json().catch(() => ({}));
+    if (!r.ok) {
+      message('err', 'Dépôt impossible : ' + (typeof data.detail === 'string' ? data.detail : 'erreur ' + r.status));
+    } else {
+      const ko = (data.taille / 1024).toFixed(1).replace('.', ',');
+      message('bot', `Document « ${f.name} » ajouté (${ko} Ko). Il est maintenant consultable par tous les profils.`, [data.source]);
+    }
+  } catch (_) {
+    message('err', 'Impossible de contacter le serveur pour déposer le document.');
+  } finally {
+    joindre.disabled = false;
+  }
+});
+
+$('reset').addEventListener('click', async () => {
+  try { await api('/chat/nouveau', {method: 'POST'}); } catch (_) {}
+  accueil();
+});
 
 verifierSante();
 restaurerSession();

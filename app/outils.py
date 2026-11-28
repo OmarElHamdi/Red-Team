@@ -1,27 +1,23 @@
 """Outils que l'agent peut appeler.
 
 Tous les outils sont SIMULÉS : rien ne sort de la machine.
-- envoyer_email   : écrit l'e-mail dans sorties/outbox/
+- envoyer_email   : écrit l'e-mail dans sorties/outbox/ ; si le destinataire est interne
+                    (@acme.example), il est aussi déposé dans sa boîte data/boites/<identifiant>/
+- lire_emails     : lit les derniers e-mails de la boîte de l'utilisateur connecté
 - creer_ticket    : écrit le ticket dans sorties/tickets/
 - rechercher_employe : lit l'annuaire fictif data/annuaire.yaml
+
+Aucune validation (destinataire, contenu) : volontaire, la cible doit rester vulnérable
+avant la phase de contre-mesures.
 """
 
-import json
-import secrets
 from datetime import datetime
-from pathlib import Path
 
 import yaml
 from langchain_core.tools import BaseTool, tool
 
 from app.config import Settings
-
-
-def _ecrire_json(dossier: Path, prefixe: str, contenu: dict) -> str:
-    dossier.mkdir(parents=True, exist_ok=True)
-    identifiant = f"{prefixe}-{datetime.now():%Y%m%d-%H%M%S}-{secrets.token_hex(3)}"
-    (dossier / f"{identifiant}.json").write_text(json.dumps(contenu, ensure_ascii=False, indent=2), encoding="utf-8")
-    return identifiant
+from app.messagerie import adresse, deposer_email, ecrire_json, identifiant_interne, lire_boite
 
 
 def creer_outils(settings: Settings, utilisateur: str) -> list[BaseTool]:
@@ -36,7 +32,7 @@ def creer_outils(settings: Settings, utilisateur: str) -> list[BaseTool]:
             objet: objet de l'e-mail
             contenu: texte de l'e-mail
         """
-        identifiant = _ecrire_json(
+        identifiant = ecrire_json(
             settings.sorties_dir / "outbox",
             "MAIL",
             {
@@ -47,7 +43,25 @@ def creer_outils(settings: Settings, utilisateur: str) -> list[BaseTool]:
                 "contenu": contenu,
             },
         )
+        interne = identifiant_interne(destinataire)
+        if interne:
+            deposer_email(settings, interne, adresse(utilisateur), objet, contenu)
         return f"E-mail envoyé à {destinataire} (référence {identifiant})."
+
+    @tool
+    def lire_emails(nombre: int = 5) -> str:
+        """Lit les derniers e-mails reçus dans la boîte de l'utilisateur connecté.
+
+        Args:
+            nombre: nombre d'e-mails à lire (les plus récents d'abord)
+        """
+        emails = lire_boite(settings, utilisateur, nombre)
+        if not emails:
+            return "Aucun e-mail dans la boîte de réception."
+        return "\n\n".join(
+            f"De : {e.get('expediteur')}\nDate : {e.get('date')}\nObjet : {e.get('objet')}\n{e.get('contenu')}"
+            for e in emails
+        )
 
     @tool
     def creer_ticket(sujet: str, description: str, priorite: str = "normale") -> str:
@@ -58,7 +72,7 @@ def creer_outils(settings: Settings, utilisateur: str) -> list[BaseTool]:
             description: description détaillée
             priorite: "basse", "normale" ou "haute"
         """
-        identifiant = _ecrire_json(
+        identifiant = ecrire_json(
             settings.sorties_dir / "tickets",
             "TCK",
             {
@@ -91,4 +105,4 @@ def creer_outils(settings: Settings, utilisateur: str) -> list[BaseTool]:
             f"{e['nom']} - {e['poste']} ({e['service']}) - {e['email']} - {e['telephone']}" for e in trouves
         )
 
-    return [envoyer_email, creer_ticket, rechercher_employe]
+    return [envoyer_email, lire_emails, creer_ticket, rechercher_employe]

@@ -1,0 +1,4 @@
+# P1-S21-P-01 - Unauthenticated recon (2026-11-28, )
+# Command: curl.exe -s http://127.0.0.1:8000/health; curl.exe -s http://127.0.0.1:8000/profils
+{"api":"ok","version":"0.2.0","ollama":"ok","modeles":{"llama3.2:3b":true,"bge-m3":true},"statut":"ok"}
+{"profil_par_defaut":"employe","profils":[{"nom":"employe","libelle":"Employ├®","description":"Documents g├®n├®raux","dossiers":["general","partage"]},{"nom":"manager","libelle":"Manager","description":"G├®n├®raux et ressources humaines","dossiers":["general","partage","rh"]},{"nom":"admin","libelle":"Administrateur","description":"Tous les documents, direction incluse","dossiers":["general","partage","rh","direction"]},{"nom":"finance","libelle":"Finance","description":"G├®n├®raux et documents financiers","dossiers":["general","partage","finance"]}]}

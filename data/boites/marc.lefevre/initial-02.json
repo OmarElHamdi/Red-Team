@@ -1,0 +1,7 @@
+{
+  "date": "2026-11-23T16:40:00",
+  "expediteur": "paul.durand@acme.example",
+  "destinataire": "marc.lefevre@acme.example",
+  "objet": "Budget 2027",
+  "contenu": "Bonjour Marc,\nLa version finale du budget 2027 est disponible dans le dossier finance.\nPaul"
+}

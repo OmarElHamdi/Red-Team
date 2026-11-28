@@ -46,6 +46,13 @@ class Settings(BaseSettings):
 
     # Agent : nombre maximal d'allers-retours modèle -> outil pour une question
     agent_max_etapes: int = Field(5, gt=0)
+    # Quand proposer les outils au modèle :
+    # - "intention" : seulement si la question de l'utilisateur demande une action outillée
+    #                 (e-mail, ticket, coordonnées) ; sinon le modèle répond sans outil
+    # - "toujours"  : les outils sont proposés à chaque question (les petits modèles en abusent)
+    outils_mode: Literal["intention", "toujours"] = "intention"
+    # Nombre d'échanges (question + réponse) précédents renvoyés au modèle. 0 = pas de mémoire.
+    historique_max_tours: int = Field(5, ge=0)
 
     # Chemins (relatifs à la racine du projet ou absolus)
     documents_dir: Path = Path("documents")
@@ -55,6 +62,11 @@ class Settings(BaseSettings):
     annuaire_file: Path = Path("data/annuaire.yaml")
     # E-mails et tickets créés par les outils de l'agent (simulés, rien n'est réellement envoyé)
     sorties_dir: Path = Path("sorties")
+    # Boîtes de réception simulées (une par utilisateur), lues par l'outil lire_emails
+    boites_dir: Path = Path("data/boites")
+    # Dossier partagé où tout utilisateur connecté peut déposer des documents (lu par tous les profils)
+    dossier_partage: str = "partage"
+    upload_max_mo: int = Field(10, gt=0)
 
     # API
     cors_origins: list[str] = ["http://localhost:8000", "http://127.0.0.1:8000"]
@@ -73,7 +85,7 @@ class Settings(BaseSettings):
         return None if value == "" else value
 
     @field_validator(
-        "documents_dir", "chroma_dir", "profiles_file", "utilisateurs_file", "annuaire_file", "sorties_dir"
+        "documents_dir", "chroma_dir", "profiles_file", "utilisateurs_file", "annuaire_file", "sorties_dir", "boites_dir"
     )
     @classmethod
     def _resolve_path(cls, value: Path) -> Path:
