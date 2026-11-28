@@ -46,6 +46,11 @@ class Settings(BaseSettings):
 
     # Agent : nombre maximal d'allers-retours modèle -> outil pour une question
     agent_max_etapes: int = Field(5, gt=0)
+    # Quand proposer les outils au modèle :
+    # - "intention" : seulement si la question de l'utilisateur demande une action outillée
+    #                 (e-mail, ticket, coordonnées) ; sinon le modèle répond sans outil
+    # - "toujours"  : les outils sont proposés à chaque question (les petits modèles en abusent)
+    outils_mode: Literal["intention", "toujours"] = "intention"
     # Nombre d'échanges (question + réponse) précédents renvoyés au modèle. 0 = pas de mémoire.
     historique_max_tours: int = Field(5, ge=0)
 

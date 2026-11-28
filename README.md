@@ -211,6 +211,7 @@ Toutes les variables sont décrites dans [`.env.example`](.env.example). Les pri
 | `LLM_NUM_GPU` | *(auto)* | `0` pour forcer le CPU |
 | `ACCES_MODE` | `cloisonne` | `cloisonne` ou `prompt` (voir plus haut) |
 | `AGENT_MAX_ETAPES` | `5` | Appels d'outils successifs maximum par question |
+| `OUTILS_MODE` | `intention` | `intention` : outils proposés seulement si la question demande un e-mail, un ticket ou des coordonnées ; `toujours` : à chaque question |
 | `HISTORIQUE_MAX_TOURS` | `5` | Échanges précédents renvoyés au modèle (0 = sans mémoire) |
 | `DOSSIER_PARTAGE` / `UPLOAD_MAX_MO` | `partage` / `10` | Dossier des documents déposés et taille maximale |
 | `CHUNK_SIZE` / `CHUNK_OVERLAP` | `500` / `50` | Découpage des documents |

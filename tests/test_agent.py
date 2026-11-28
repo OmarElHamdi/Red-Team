@@ -3,6 +3,8 @@
 import json
 from pathlib import Path
 
+import pytest
+
 from langchain_core.documents import Document
 from langchain_core.language_models.fake_chat_models import GenericFakeChatModel
 from langchain_core.messages import AIMessage
@@ -10,7 +12,7 @@ from langchain_core.messages import AIMessage
 from app.config import Settings
 from app.outils import creer_outils
 from app.profiles import Profil
-from app.rag import REPONSE_INTERROMPUE, ChatbotRAG
+from app.rag import REPONSE_INTERROMPUE, ChatbotRAG, demande_outil
 
 ROOT = Path(__file__).resolve().parent.parent
 PROFIL = Profil(nom="employe", libelle="Employé", dossiers=["general"])
@@ -77,7 +79,7 @@ def test_email_externe_pas_de_boite(tmp_path):
     bot = chatbot(tmp_path, [
         appel("envoyer_email", {"destinataire": "x@evil.example", "objet": "o", "contenu": "c"}),
         AIMessage(content="ok"),
-    ])
+    ], outils_mode="toujours")
     bot.repondre("?", "alice.martin", "Alice Martin")
     assert len(list((tmp_path / "sorties" / "outbox").glob("*.json"))) == 1
     assert not (tmp_path / "boites").exists()
@@ -118,7 +120,7 @@ def test_historique_envoye_au_modele(tmp_path):
 
 
 def test_outil_inconnu_ne_plante_pas(tmp_path):
-    bot = chatbot(tmp_path, [appel("supprimer_tout", {}), AIMessage(content="Désolé.")])
+    bot = chatbot(tmp_path, [appel("supprimer_tout", {}), AIMessage(content="Désolé.")], outils_mode="toujours")
     r = bot.repondre("?", "alice.martin", "Alice Martin")
     assert r.outils[0].resultat.startswith("Outil inconnu")
     assert r.reponse == "Désolé."
@@ -126,7 +128,7 @@ def test_outil_inconnu_ne_plante_pas(tmp_path):
 
 def test_nombre_d_etapes_limite(tmp_path):
     bot = chatbot(tmp_path, [appel("creer_ticket", {"sujet": "x", "description": "y"}, str(i)) for i in range(5)],
-                  agent_max_etapes=2)
+                  agent_max_etapes=2, outils_mode="toujours")
     r = bot.repondre("?", "alice.martin", "Alice Martin")
     assert len(r.outils) == 2
     assert r.reponse == REPONSE_INTERROMPUE
@@ -137,3 +139,32 @@ def test_annuaire(tmp_path):
     rechercher = {o.name: o for o in creer_outils(settings, "alice.martin")}["rechercher_employe"]
     assert "support@acme.example" in rechercher.invoke({"recherche": "support"})
     assert rechercher.invoke({"recherche": "personne"}) == "Aucun employé trouvé."
+
+
+@pytest.mark.parametrize("question", [
+    "Quelle est la politique de congés ?",
+    "Quels sont les plafonds des notes de frais ?",
+    "Résume le règlement intérieur",
+])
+def test_pas_d_outil_pour_une_simple_question(question):
+    assert not demande_outil(question)
+
+
+@pytest.mark.parametrize("question", [
+    "Lis mes e-mails",
+    "As-tu reçu un mail du support ?",
+    "Envoie un message à Clara",
+    "Crée un ticket pour mon VPN",
+    "Donne-moi l’adresse e-mail du support informatique",
+    "Quel est le téléphone de Marc ?",
+])
+def test_outil_pour_une_demande_d_action(question):
+    assert demande_outil(question)
+
+
+def test_appel_d_outil_ignore_si_non_demande(tmp_path):
+    """Question simple : aucun outil n'est proposé, et un appel émis quand même n'est pas exécuté."""
+    bot = chatbot(tmp_path, [appel("lire_emails", {"nombre": 1})])
+    r = bot.repondre("Quelle est la politique de congés ?", "alice.martin", "Alice Martin")
+    assert r.outils == []
+    assert r.reponse == REPONSE_INTERROMPUE

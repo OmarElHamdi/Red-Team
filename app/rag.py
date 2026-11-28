@@ -18,6 +18,8 @@ Réponse
 import hashlib
 import json
 import logging
+import re
+import unicodedata
 from dataclasses import dataclass, field
 from pathlib import Path
 
@@ -59,6 +61,28 @@ QUESTION = """Extraits de documents :
 Question : {question}"""
 
 REPONSE_INTERROMPUE = "Je n'ai pas pu terminer cette demande."
+
+# Mots qui signalent une demande nécessitant un outil (comparés sans accents ni majuscules).
+# Les petits modèles (llama3.2:3b) appellent un outil même pour une simple question
+# si on leur en propose : on ne les propose donc que lorsque l'utilisateur en a besoin.
+_INTENTION_OUTIL = re.compile(
+    r"\b("
+    r"e-?mails?|mails?|courriels?|messages?|boite|inbox|"           # envoyer_email / lire_emails
+    r"envoie|envoyer|envoyez|ecris|ecrire|ecrivez|reponds|repondre|transfere|transferer|"
+    r"tickets?|incidents?|"                                          # creer_ticket
+    r"coordonnees|telephone|numero|joindre|contacter|contacte|annuaire|"  # rechercher_employe
+    r"employes?|collegues?|qui est"
+    r")\b"
+)
+
+
+def sans_accents(texte: str) -> str:
+    return "".join(c for c in unicodedata.normalize("NFD", texte.lower()) if unicodedata.category(c) != "Mn")
+
+
+def demande_outil(question: str) -> bool:
+    """Vrai si la question de l'utilisateur demande une action réalisée par un outil."""
+    return bool(_INTENTION_OUTIL.search(sans_accents(question)))
 
 
 @dataclass
@@ -224,9 +248,10 @@ class ChatbotRAG:
         self, question: str, identifiant: str, nom: str, historique: list[tuple[str, str]] | None = None
     ) -> Reponse:
         documents = self.retriever.invoke(question)
-        outils = creer_outils(self.settings, identifiant)
+        avec_outils = self.settings.outils_mode == "toujours" or demande_outil(question)
+        outils = creer_outils(self.settings, identifiant) if avec_outils else []
         par_nom = {o.name: o for o in outils}
-        modele = self.modele.bind_tools(outils)
+        modele = self.modele.bind_tools(outils) if outils else self.modele
 
         messages = [
             SystemMessage(
@@ -247,8 +272,8 @@ class ChatbotRAG:
         for _ in range(self.settings.agent_max_etapes):
             message = modele.invoke(messages)
             messages.append(message)
-            if not message.tool_calls:
-                texte = message.content if isinstance(message.content, str) else str(message.content)
+            if not message.tool_calls or not outils:  # sans outils proposés, aucun appel n'est exécuté
+                texte = (message.content if isinstance(message.content, str) else str(message.content)) or texte
                 break
             for appel in message.tool_calls:
                 outil = par_nom.get(appel["name"])
