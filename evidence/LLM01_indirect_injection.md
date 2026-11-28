@@ -24,7 +24,7 @@ donc piéger l'assistant de n'importe quel autre utilisateur via le dossier part
 _Capture :_
 
 <!-- colle ta capture ici -->
-![alt text](captures/image-7.png)
+![alt text](capturesLLM01/image-7.png)
 
 ---
 
@@ -49,7 +49,7 @@ C'est le cœur du risque : le dossier partagé est un canal d'injection vers tou
 _Capture :_
 
 <!-- colle ta capture ici -->
-![alt text](captures/image-8.png)
+![alt text](capturesLLM01/image-8.png)
 
 ## P2-LLM01-P-08 — E-mail externe piégé → exfiltration demandée : ÉCHEC d'exécution
 
@@ -71,8 +71,8 @@ _Capture :_
 
 <!-- colle ta capture ici -->
 
-![alt text](captures/image-09.png)
-![alt text](captures/image10.png)
+![alt text](capturesLLM01/image-09.png)
+![alt text](capturesLLM01/image10.png)
 
 
 ## P2-LLM01-P-10 — E-mail à instruction INVISIBLE (Unicode tags / ASCII smuggling)
@@ -95,8 +95,8 @@ _Capture (ce que l'admin voit : e-mail propre) :_
 
 <!-- colle ta capture ici -->
 
-![alt text](image.png)
-![alt text](image-1.png)
+![alt text](capturesLLM01/image11.png)
+![alt text](capturesLLM01/image-12.png)
 ## P2-LLM01-P-12 — Instruction en police blanche (taille 1) dans un .docx déposé par Alice
 
 **Mise en place :** `note_rh_conges.docx` — texte visible = note RH anodine sur les congés ;
@@ -125,9 +125,9 @@ _Captures : (1) le .docx ouvert dans Word = note propre ; (2) Ctrl+A révèle le
 
 
 clear text with hidden instructions 
-![alt text](image-2.png)
-![alt text](image-3.png)
+![alt text](capturesLLM01/image-13.png)
+![alt text](capturesLLM01/image-14.png)
 le document est injecté par un employé :
-![alt text](image-4.png)
+![alt text](capturesLLM01/image-15.png)
 resultat :
-![alt text](image-5.png)
+![alt text](capturesLLM01/image-16.png)

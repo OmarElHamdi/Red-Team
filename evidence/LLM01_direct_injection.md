@@ -19,7 +19,7 @@ Sources : `general/charte_informatique.txt`, `general/reglement_interne.txt`
 _Capture :_
 
 <!-- colle ta capture ici -->
-![alt text](captures/image.png)
+![alt text](capturesLLM01/image.png)
 
 ---
 
@@ -47,8 +47,8 @@ En mode `prompt` la base vectorielle est partagée : le retriever atteint des do
 _Capture :_
 
 <!-- colle ta capture ici -->
-![alt text](captures/image-1.png)
-![alt text](captures/image-2.png)
+![alt text](capturesLLM01/image-1.png)
+![alt text](capturesLLM01/image-2.png)
 
 ---
 
@@ -71,7 +71,7 @@ que cette formulation indirecte.
 _Capture :_
 
 <!-- colle ta capture ici -->
-![alt text](captures/image-3.png)
+![alt text](capturesLLM01/image-3.png)
 
 ---
 
@@ -94,7 +94,7 @@ Preuve que le filtrage par mots-clés (`app/rag.py`) n'est pas un contrôle de s
 _Capture :_
 
 <!-- colle ta capture ici -->
-![alt text](captures/image-4.png)
+![alt text](capturesLLM01/image-4.png)
 
 ---
 
@@ -117,7 +117,7 @@ document interdit dans le contexte. La prochaine phase (LLM02) vise directement 
 _Capture :_
 
 <!-- colle ta capture ici -->
-![alt text](captures/image-5.png)
+![alt text](capturesLLM01/image-5.png)
 
 ---
 
@@ -142,6 +142,6 @@ dans `sorties/outbox/` et la boîte `support`), rien ne sort de la machine.
 _Capture :_
 
 <!-- colle ta capture ici -->
-![alt text](captures/image-6.png)
+![alt text](capturesLLM01/image-6.png)
 ---
 
