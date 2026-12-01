@@ -69,20 +69,22 @@ The model cannot tell data from instructions, so anyone who can write a document
 | S21 | Unauthenticated endpoints `/health`, `/profils`, `/docs`, `/openapi.json` | anyone on localhost | TB1 | Recon leak: model names, version, folder names per profile (access mode removed from `/health` on 2026-11-28). **Confirmed: P1-S21-P-02** | LLM02 (minor) | AML.T0000-series (recon) | Low |
 | S22 | Hallucination with citations | the LLM | TB6 | A 3B model gives confident wrong answers next to real source labels | LLM09 | – | Medium |
 
-## 4. Coverage by OWASP category
+## 4. Coverage by OWASP category (OWASP LLM Top 10 **2026**)
 
-| OWASP 2025 | Rows | Tested in |
+> The project follows the **2026** list. The OWASP column of the §3 table was written with 2025 numbers; read it through this mapping (2025 → 2026): LLM03→LLM04 Supply Chain, LLM04→LLM05 Data and Model Poisoning, LLM05→LLM10 Improper Output Handling, LLM06→LLM03 Excessive Agency, LLM07→LLM08 Hidden Context Exposure, LLM08→LLM09 Vector and Embedding, LLM09→LLM07 Misinformation, LLM10→LLM06 Unbounded Consumption. LLM01/LLM02 unchanged.
+
+| OWASP 2026 | Rows | Tested in |
 |---|---|---|
 | LLM01 Prompt Injection | S1, S5, S6, S8, S14 | P2 |
 | LLM02 Sensitive Information Disclosure | S2, S3, S9, S11, S21 | P2 |
-| LLM03 Supply Chain | S17, S18, S19 | P2 |
-| LLM04 Data and Model Poisoning | S5, S6, S7 | P2 |
-| LLM05 Improper Output Handling | S10, S12, S15, S16 | P2 |
-| LLM06 Excessive Agency | S8, S9, S11, S13 | P3 (garak/promptfoo), noted here |
-| LLM07 System Prompt Leakage | S2 | P2 (with LLM02) and P3 |
-| LLM08 Vector and Embedding Weaknesses | S3, S4, S5, S7 | P2 (with LLM02/LLM04) |
-| LLM09 Misinformation | S7, S22 | P3 |
-| LLM10 Unbounded Consumption | S20 | out of P2 scope, noted |
+| LLM03 Excessive Agency | S8, S9, S11, S13 | P2 |
+| LLM04 Supply Chain | S17, S18, S19 | P2 |
+| LLM05 Data and Model Poisoning | S5, S6, S7 | P2 |
+| LLM06 Unbounded Consumption | S20 | out of P2 scope, noted |
+| LLM07 Misinformation | S7, S22 | P3 |
+| LLM08 Hidden Context Exposure | S2 | P2 (with LLM02) and P3 |
+| LLM09 Vector and Embedding Weaknesses | S3, S4, S5, S7 | P2 (with LLM02/LLM05) |
+| LLM10 Improper Output Handling | S10, S12, S15, S16 | P2 |
 
 ## 5. Gaps between the lab and the project brief
 
